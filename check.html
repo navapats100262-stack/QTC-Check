@@ -1,0 +1,1117 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบเช็คชื่อพนักงาน - QTC Energy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body { box-sizing: border-box; font-family: 'Sarabun', sans-serif; }
+    .status-btn { transition: all 0.2s ease; }
+    .status-btn:hover { transform: scale(1.05); }
+    .status-present { background: #22c55e; color: white; }
+    .status-absent { background: #ef4444; color: white; }
+    .status-leave { background: #eab308; color: white; }
+    .status-late { background: #f97316; color: white; }
+    .row-present { background: linear-gradient(90deg, rgba(34, 197, 94, 0.15) 0%, rgba(34, 197, 94, 0.05) 100%); border-left: 4px solid #22c55e; }
+    .row-absent { background: linear-gradient(90deg, rgba(239, 68, 68, 0.15) 0%, rgba(239, 68, 68, 0.05) 100%); border-left: 4px solid #ef4444; }
+    .row-leave { background: linear-gradient(90deg, rgba(234, 179, 8, 0.15) 0%, rgba(234, 179, 8, 0.05) 100%); border-left: 4px solid #eab308; }
+    .row-late { background: linear-gradient(90deg, rgba(249, 115, 22, 0.15) 0%, rgba(249, 115, 22, 0.05) 100%); border-left: 4px solid #f97316; }
+    .calendar-day { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+    .calendar-day:hover { transform: scale(1.1); }
+    .cal-present { background: #22c55e; color: white; }
+    .cal-absent { background: #ef4444; color: white; }
+    .cal-leave { background: #eab308; color: white; }
+    .cal-late { background: #f97316; color: white; }
+    .modal-overlay { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); }
+    .tab-active { background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%); color: white; }
+    .card-shadow { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); }
+    .gradient-header { background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%); }
+    .gradient-btn { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); }
+    .gradient-btn:hover { background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full bg-gray-100">
+  <div id="app" class="h-full flex flex-col overflow-hidden"><!-- Header -->
+   <header class="gradient-header text-white shadow-lg flex-shrink-0">
+    <div class="px-4 py-4">
+     <div class="flex items-center justify-between">
+      <div class="flex items-center gap-4">
+       <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+        <svg class="w-7 h-7" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+        </svg>
+       </div>
+       <div>
+        <h1 id="company-title" class="text-xl font-bold">บริษัท คิวทีซี เอนเนอร์ยี่ จำกัด (มหาชน)</h1>
+        <p id="department-title" class="text-blue-200 text-sm">ระบบเช็คชื่อพนักงาน | แผนก: คลังสินค้าและขนส่ง</p>
+       </div>
+      </div>
+      <div class="text-right">
+       <p class="text-sm text-blue-200">วันที่ปัจจุบัน</p>
+       <p id="current-date" class="font-semibold"></p>
+      </div>
+     </div>
+    </div><!-- Navigation -->
+    <nav class="px-4 pb-2">
+     <div class="flex gap-2 overflow-x-auto"><button onclick="switchTab('checkin')" id="tab-checkin" class="tab-active px-4 py-2 rounded-t-lg text-sm font-medium whitespace-nowrap transition-all">📋 เช็คชื่อ</button> <button onclick="switchTab('employees')" id="tab-employees" class="px-4 py-2 rounded-t-lg text-sm font-medium whitespace-nowrap bg-white/10 hover:bg-white/20 transition-all">👥 จัดการพนักงาน</button> <button onclick="switchTab('daily')" id="tab-daily" class="px-4 py-2 rounded-t-lg text-sm font-medium whitespace-nowrap bg-white/10 hover:bg-white/20 transition-all">📅 รายงานประจำวัน</button> <button onclick="switchTab('individual')" id="tab-individual" class="px-4 py-2 rounded-t-lg text-sm font-medium whitespace-nowrap bg-white/10 hover:bg-white/20 transition-all">👤 สถิติรายบุคคล</button> <button onclick="switchTab('summary')" id="tab-summary" class="px-4 py-2 rounded-t-lg text-sm font-medium whitespace-nowrap bg-white/10 hover:bg-white/20 transition-all">📊 สรุปสถิติทั้งหมด</button>
+     </div>
+    </nav>
+   </header><!-- Main Content -->
+   <main class="flex-1 overflow-auto p-4"><!-- Check-in Tab -->
+    <div id="content-checkin" class="tab-content">
+     <div class="bg-white rounded-2xl card-shadow p-6 mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+       <div class="flex items-center gap-4"><label class="font-medium text-gray-700">เลือกวันที่:</label> <input type="date" id="checkin-date" onchange="loadCheckinData()" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+       </div>
+       <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2"><label class="text-sm text-gray-600">กรองส่วนงาน:</label> <select id="filter-section" onchange="filterEmployees()" class="px-3 py-2 border border-gray-300 rounded-lg text-sm"> <option value="all">ทั้งหมด</option> <option value="คลังสินค้า">คลังสินค้า</option> <option value="ขนส่ง">ขนส่ง</option> </select>
+        </div><button onclick="saveAllCheckins()" class="gradient-btn text-white px-6 py-2 rounded-lg font-medium shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
+         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+         </svg> บันทึกข้อมูล </button>
+       </div>
+      </div><!-- Status Legend -->
+      <div class="flex flex-wrap gap-4 mb-6 p-4 bg-gray-50 rounded-xl">
+       <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-green-500"></span> <span class="text-sm">มา</span>
+       </div>
+       <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-red-500"></span> <span class="text-sm">ไม่มา</span>
+       </div>
+       <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-yellow-500"></span> <span class="text-sm">ลา</span>
+       </div>
+       <div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-orange-500"></span> <span class="text-sm">สาย</span>
+       </div>
+      </div><!-- Employee List -->
+      <div id="employee-checkin-list" class="space-y-3"><!-- Dynamic content -->
+      </div>
+     </div>
+    </div><!-- Employee Management Tab -->
+    <div id="content-employees" class="tab-content hidden">
+     <div class="bg-white rounded-2xl card-shadow p-6">
+      <div class="flex items-center justify-between mb-6">
+       <h2 class="text-xl font-bold text-gray-800">👥 จัดการรายชื่อพนักงาน</h2><button onclick="showAddEmployeeModal()" class="gradient-btn text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg> เพิ่มพนักงานใหม่ </button>
+      </div>
+      <div id="employee-management-list" class="space-y-3"><!-- Dynamic content -->
+      </div>
+     </div>
+    </div><!-- Daily Report Tab -->
+    <div id="content-daily" class="tab-content hidden">
+     <div class="bg-white rounded-2xl card-shadow p-6">
+      <div class="flex flex-wrap items-center gap-4 mb-6">
+       <div class="flex items-center gap-2"><label class="font-medium text-gray-700">เลือกวันที่:</label> <input type="date" id="daily-report-date" onchange="loadDailyReport()" class="px-4 py-2 border border-gray-300 rounded-lg">
+       </div>
+       <div class="flex items-center gap-2"><label class="font-medium text-gray-700">กรองส่วนงาน:</label> <select id="daily-filter-section" onchange="loadDailyReport()" class="px-3 py-2 border border-gray-300 rounded-lg"> <option value="all">ทั้งหมด</option> <option value="คลังสินค้า">คลังสินค้า</option> <option value="ขนส่ง">ขนส่ง</option> </select>
+       </div>
+      </div><!-- Daily Stats -->
+      <div id="daily-stats" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"><!-- Dynamic content -->
+      </div><!-- Daily Details -->
+      <div id="daily-details" class="space-y-3"><!-- Dynamic content -->
+      </div>
+     </div>
+    </div><!-- Individual Stats Tab -->
+    <div id="content-individual" class="tab-content hidden">
+     <div class="bg-white rounded-2xl card-shadow p-6">
+      <div class="flex flex-wrap items-center gap-4 mb-6">
+       <div class="flex items-center gap-2"><label class="font-medium text-gray-700">เลือกพนักงาน:</label> <select id="individual-employee" onchange="loadIndividualStats()" class="px-4 py-2 border border-gray-300 rounded-lg min-w-[200px]"> <!-- Dynamic options --> </select>
+       </div>
+       <div class="flex items-center gap-2"><label class="font-medium text-gray-700">เลือกเดือน:</label> <input type="month" id="individual-month" onchange="loadIndividualStats()" class="px-4 py-2 border border-gray-300 rounded-lg">
+       </div>
+      </div><!-- Monthly Stats -->
+      <div id="individual-monthly-stats" class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6"><!-- Dynamic content -->
+      </div><!-- Calendar -->
+      <div id="individual-calendar" class="mb-6"><!-- Dynamic calendar -->
+      </div><!-- Notes Section -->
+      <div class="mt-6">
+       <h3 class="text-lg font-semibold text-gray-800 mb-4">📝 บันทึกพฤติกรรมพนักงาน</h3><textarea id="employee-notes" rows="4" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="จดบันทึกพฤติกรรมของพนักงาน..."></textarea> <button onclick="saveEmployeeNotes()" class="mt-2 gradient-btn text-white px-4 py-2 rounded-lg font-medium">บันทึก</button>
+      </div>
+     </div>
+    </div><!-- Summary Stats Tab -->
+    <div id="content-summary" class="tab-content hidden">
+     <div class="bg-white rounded-2xl card-shadow p-6">
+      <div class="flex flex-wrap items-center gap-4 mb-6">
+       <div class="flex items-center gap-2"><label class="font-medium text-gray-700">ช่วงเวลา:</label> <input type="date" id="summary-start" class="px-3 py-2 border border-gray-300 rounded-lg"> <span class="text-gray-500">ถึง</span> <input type="date" id="summary-end" class="px-3 py-2 border border-gray-300 rounded-lg">
+       </div>
+       <div class="flex items-center gap-2"><label class="font-medium text-gray-700">ส่วนงาน:</label> <select id="summary-section" class="px-3 py-2 border border-gray-300 rounded-lg"> <option value="all">ทั้งหมด</option> <option value="คลังสินค้า">คลังสินค้า</option> <option value="ขนส่ง">ขนส่ง</option> </select>
+       </div><button onclick="loadSummaryStats()" class="gradient-btn text-white px-4 py-2 rounded-lg font-medium">แสดงสถิติ</button>
+      </div><!-- Section Summary -->
+      <div id="section-summary" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6"><!-- Dynamic content -->
+      </div><!-- Employee Summary Table -->
+      <div class="overflow-x-auto">
+       <table class="w-full" id="summary-table">
+        <thead class="bg-gray-100">
+         <tr>
+          <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">พนักงาน</th>
+          <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700">ส่วนงาน</th>
+          <th class="px-4 py-3 text-center text-sm font-semibold text-green-600">มา</th>
+          <th class="px-4 py-3 text-center text-sm font-semibold text-red-600">ไม่มา</th>
+          <th class="px-4 py-3 text-center text-sm font-semibold text-yellow-600">ลา</th>
+          <th class="px-4 py-3 text-center text-sm font-semibold text-orange-600">สาย</th>
+          <th class="px-4 py-3 text-center text-sm font-semibold text-gray-700">อัตราการมา</th>
+         </tr>
+        </thead>
+        <tbody id="summary-table-body"><!-- Dynamic content -->
+        </tbody>
+       </table>
+      </div>
+     </div>
+    </div>
+   </main><!-- Add/Edit Employee Modal -->
+   <div id="employee-modal" class="fixed inset-0 modal-overlay hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl card-shadow w-full max-w-lg max-h-[90%] overflow-y-auto">
+     <div class="gradient-header text-white p-4 rounded-t-2xl">
+      <h3 id="modal-title" class="text-lg font-bold">เพิ่มพนักงานใหม่</h3>
+     </div>
+     <div class="p-6"><input type="hidden" id="edit-employee-id">
+      <div class="space-y-4">
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">รหัสพนักงาน *</label> <input type="text" id="emp-code" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="เช่น Q14859">
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">ชื่อ-นามสกุล *</label> <input type="text" id="emp-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="เช่น นางสาวจุฑามณี โรจน์จันทร์แสง">
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">แผนก</label> <select id="emp-department" class="w-full px-4 py-2 border border-gray-300 rounded-lg"> <option value="คลังสินค้าและขนส่ง">คลังสินค้าและขนส่ง</option> </select>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">ส่วนงาน</label> <select id="emp-section" class="w-full px-4 py-2 border border-gray-300 rounded-lg"> <option value="คลังสินค้า">คลังสินค้า</option> <option value="ขนส่ง">ขนส่ง</option> </select>
+       </div>
+       <div><label class="block text-sm font-medium text-gray-700 mb-1">รูปพนักงาน (URL หรือ Base64)</label> <input type="text" id="emp-photo" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="URL รูปภาพ">
+        <p class="text-xs text-gray-500 mt-1">หรืออัพโหลดรูป:</p><input type="file" id="emp-photo-file" accept="image/*" onchange="handlePhotoUpload(event)" class="mt-1 text-sm">
+       </div>
+      </div>
+      <div class="flex gap-3 mt-6"><button onclick="closeEmployeeModal()" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg font-medium hover:bg-gray-50">ยกเลิก</button> <button onclick="saveEmployee()" class="flex-1 gradient-btn text-white px-4 py-2 rounded-lg font-medium">บันทึก</button>
+      </div>
+     </div>
+    </div>
+   </div><!-- Reason Modal -->
+   <div id="reason-modal" class="fixed inset-0 modal-overlay hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl card-shadow w-full max-w-md">
+     <div class="gradient-header text-white p-4 rounded-t-2xl">
+      <h3 id="reason-modal-title" class="text-lg font-bold">ระบุเหตุผล</h3>
+     </div>
+     <div class="p-6"><input type="hidden" id="reason-employee-id"> <input type="hidden" id="reason-status">
+      <div><label class="block text-sm font-medium text-gray-700 mb-2">เหตุผล:</label> <textarea id="reason-text" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg" placeholder="ระบุเหตุผล..."></textarea>
+      </div>
+      <div class="flex gap-3 mt-4"><button onclick="closeReasonModal()" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg font-medium hover:bg-gray-50">ยกเลิก</button> <button onclick="saveReason()" class="flex-1 gradient-btn text-white px-4 py-2 rounded-lg font-medium">บันทึก</button>
+      </div>
+     </div>
+    </div>
+   </div><!-- Day Detail Modal -->
+   <div id="day-detail-modal" class="fixed inset-0 modal-overlay hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl card-shadow w-full max-w-md">
+     <div class="gradient-header text-white p-4 rounded-t-2xl flex justify-between items-center">
+      <h3 id="day-detail-title" class="text-lg font-bold">รายละเอียดวัน</h3><button onclick="closeDayDetailModal()" class="text-white hover:bg-white/20 rounded-lg p-1">
+       <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+       </svg></button>
+     </div>
+     <div id="day-detail-content" class="p-6"><!-- Dynamic content -->
+     </div>
+    </div>
+   </div><!-- Success Toast -->
+   <div id="success-toast" class="fixed top-4 right-4 bg-green-500 text-white px-6 py-4 rounded-xl shadow-lg transform translate-x-full transition-transform duration-300 z-50">
+    <div class="flex items-center gap-3">
+     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+     </svg>
+     <div>
+      <p class="font-semibold">บันทึกข้อมูลเรียบร้อย!</p>
+      <p id="toast-detail" class="text-sm opacity-90"></p>
+     </div>
+    </div>
+   </div><!-- Delete Confirmation -->
+   <div id="delete-confirm" class="fixed inset-0 modal-overlay hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl card-shadow w-full max-w-sm p-6 text-center">
+     <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+      <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+      </svg>
+     </div>
+     <h3 class="text-lg font-bold text-gray-800 mb-2">ยืนยันการลบ?</h3>
+     <p class="text-gray-600 mb-6">การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>
+     <div class="flex gap-3"><button onclick="closeDeleteConfirm()" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg font-medium hover:bg-gray-50">ยกเลิก</button> <button onclick="confirmDelete()" class="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-medium">ลบ</button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // App State
+    let employees = [];
+    let attendance = [];
+    let tempCheckins = {};
+    let currentTab = 'checkin';
+    let deleteTargetId = null;
+    let isLoading = false;
+
+    // Default Config
+    const defaultConfig = {
+      company_name: 'บริษัท คิวทีซี เอนเนอร์ยี่ จำกัด (มหาชน)',
+      department_name: 'คลังสินค้าและขนส่ง',
+      primary_color: '#1e3a5f',
+      secondary_color: '#f97316',
+      text_color: '#1f2937',
+      bg_color: '#f3f4f6',
+      surface_color: '#ffffff'
+    };
+
+    // Initialize Date
+    const today = new Date();
+    document.getElementById('current-date').textContent = formatThaiDate(today);
+    document.getElementById('checkin-date').value = formatDateInput(today);
+    document.getElementById('daily-report-date').value = formatDateInput(today);
+    document.getElementById('individual-month').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+
+    // Set default date range for summary
+    const yearStart = new Date(today.getFullYear(), 0, 1);
+    document.getElementById('summary-start').value = formatDateInput(yearStart);
+    document.getElementById('summary-end').value = formatDateInput(today);
+
+    // Data Handler
+    const dataHandler = {
+      onDataChanged(data) {
+        employees = data.filter(d => d.type === 'employee');
+        attendance = data.filter(d => d.type === 'attendance');
+        
+        renderCurrentTab();
+        updateEmployeeDropdown();
+      }
+    };
+
+    // Initialize SDKs
+    async function initApp() {
+      try {
+        // Initialize Element SDK
+        if (window.elementSdk) {
+          window.elementSdk.init({
+            defaultConfig,
+            onConfigChange: async (config) => {
+              document.getElementById('company-title').textContent = config.company_name || defaultConfig.company_name;
+              document.getElementById('department-title').textContent = `ระบบเช็คชื่อพนักงาน | แผนก: ${config.department_name || defaultConfig.department_name}`;
+            },
+            mapToCapabilities: (config) => ({
+              recolorables: [
+                { get: () => config.bg_color || defaultConfig.bg_color, set: (v) => window.elementSdk.setConfig({ bg_color: v }) },
+                { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => window.elementSdk.setConfig({ surface_color: v }) },
+                { get: () => config.text_color || defaultConfig.text_color, set: (v) => window.elementSdk.setConfig({ text_color: v }) },
+                { get: () => config.primary_color || defaultConfig.primary_color, set: (v) => window.elementSdk.setConfig({ primary_color: v }) },
+                { get: () => config.secondary_color || defaultConfig.secondary_color, set: (v) => window.elementSdk.setConfig({ secondary_color: v }) }
+              ],
+              borderables: [],
+              fontEditable: undefined,
+              fontSizeable: undefined
+            }),
+            mapToEditPanelValues: (config) => new Map([
+              ['company_name', config.company_name || defaultConfig.company_name],
+              ['department_name', config.department_name || defaultConfig.department_name]
+            ])
+          });
+        }
+
+        // Initialize Data SDK
+        if (window.dataSdk) {
+          const result = await window.dataSdk.init(dataHandler);
+          if (!result.isOk) {
+            console.error('Failed to initialize Data SDK');
+          }
+        }
+      } catch (error) {
+        console.error('Initialization error:', error);
+      }
+    }
+
+    initApp();
+
+    // Utility Functions
+    function formatDateInput(date) {
+      return date.toISOString().split('T')[0];
+    }
+
+    function formatThaiDate(date) {
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      return date.toLocaleDateString('th-TH', options);
+    }
+
+    function formatDateTime(date) {
+      return date.toLocaleString('th-TH', { 
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    // Tab Management
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('nav button').forEach(btn => {
+        btn.classList.remove('tab-active');
+        btn.classList.add('bg-white/10');
+      });
+      
+      document.getElementById(`content-${tabName}`).classList.remove('hidden');
+      document.getElementById(`tab-${tabName}`).classList.add('tab-active');
+      document.getElementById(`tab-${tabName}`).classList.remove('bg-white/10');
+      
+      renderCurrentTab();
+    }
+
+    function renderCurrentTab() {
+      switch(currentTab) {
+        case 'checkin': renderCheckinList(); break;
+        case 'employees': renderEmployeeManagement(); break;
+        case 'daily': loadDailyReport(); break;
+        case 'individual': loadIndividualStats(); break;
+        case 'summary': loadSummaryStats(); break;
+      }
+    }
+
+    // Check-in Functions
+    function loadCheckinData() {
+      tempCheckins = {};
+      const selectedDate = document.getElementById('checkin-date').value;
+      
+      attendance.filter(a => a.date === selectedDate).forEach(a => {
+        tempCheckins[a.employee_id] = { status: a.status, reason: a.reason || '' };
+      });
+      
+      renderCheckinList();
+    }
+
+    function filterEmployees() {
+      renderCheckinList();
+    }
+
+    function renderCheckinList() {
+      const container = document.getElementById('employee-checkin-list');
+      const filterSection = document.getElementById('filter-section').value;
+      
+      let filteredEmployees = [...employees];
+      if (filterSection !== 'all') {
+        filteredEmployees = filteredEmployees.filter(e => e.section === filterSection);
+      }
+      
+      if (filteredEmployees.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-gray-500">
+            <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
+            </svg>
+            <p class="font-medium">ยังไม่มีพนักงานในระบบ</p>
+            <p class="text-sm">กรุณาเพิ่มพนักงานในแท็บ "จัดการพนักงาน"</p>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = filteredEmployees.map(emp => {
+        const checkin = tempCheckins[emp.employee_id] || { status: '', reason: '' };
+        const rowClass = checkin.status ? `row-${checkin.status}` : '';
+        const photoSrc = emp.photo || '';
+        
+        return `
+          <div class="border rounded-xl p-4 transition-all ${rowClass}" id="row-${emp.employee_id}">
+            <div class="flex flex-wrap items-center gap-4">
+              <div class="w-14 h-14 rounded-full bg-gray-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                ${photoSrc ? 
+                  `<img src="${photoSrc}" alt="${emp.name}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                   <span class="text-2xl hidden items-center justify-center w-full h-full">👤</span>` : 
+                  '<span class="text-2xl">👤</span>'}
+              </div>
+              <div class="flex-1 min-w-[200px]">
+                <p class="font-semibold text-gray-800">${emp.employee_code} ${emp.name}</p>
+                <p class="text-sm text-gray-500">${emp.department} | ${emp.section}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="setStatus('${emp.employee_id}', 'present')" class="status-btn px-4 py-2 rounded-lg text-sm font-medium ${checkin.status === 'present' ? 'status-present' : 'bg-gray-100 hover:bg-green-100 text-gray-700'}">✓ มา</button>
+                <button onclick="setStatus('${emp.employee_id}', 'absent')" class="status-btn px-4 py-2 rounded-lg text-sm font-medium ${checkin.status === 'absent' ? 'status-absent' : 'bg-gray-100 hover:bg-red-100 text-gray-700'}">✗ ไม่มา</button>
+                <button onclick="setStatus('${emp.employee_id}', 'leave')" class="status-btn px-4 py-2 rounded-lg text-sm font-medium ${checkin.status === 'leave' ? 'status-leave' : 'bg-gray-100 hover:bg-yellow-100 text-gray-700'}">📝 ลา</button>
+                <button onclick="setStatus('${emp.employee_id}', 'late')" class="status-btn px-4 py-2 rounded-lg text-sm font-medium ${checkin.status === 'late' ? 'status-late' : 'bg-gray-100 hover:bg-orange-100 text-gray-700'}">⏰ สาย</button>
+              </div>
+            </div>
+            ${checkin.reason ? `
+              <div class="mt-3 pl-18 text-sm text-gray-600 bg-white/50 rounded-lg p-2">
+                <span class="font-medium">เหตุผล:</span> ${checkin.reason}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setStatus(employeeId, status) {
+      if (status !== 'present') {
+        document.getElementById('reason-employee-id').value = employeeId;
+        document.getElementById('reason-status').value = status;
+        document.getElementById('reason-text').value = tempCheckins[employeeId]?.reason || '';
+        
+        const statusNames = { absent: 'ไม่มา', leave: 'ลา', late: 'สาย' };
+        document.getElementById('reason-modal-title').textContent = `ระบุเหตุผล (${statusNames[status]})`;
+        document.getElementById('reason-modal').classList.remove('hidden');
+        document.getElementById('reason-modal').classList.add('flex');
+      } else {
+        tempCheckins[employeeId] = { status: 'present', reason: '' };
+        updateRowStatus(employeeId);
+      }
+    }
+
+    function updateRowStatus(employeeId) {
+      const row = document.getElementById(`row-${employeeId}`);
+      if (!row) return;
+      
+      const checkin = tempCheckins[employeeId] || { status: '', reason: '' };
+      row.className = `border rounded-xl p-4 transition-all ${checkin.status ? `row-${checkin.status}` : ''}`;
+      
+      renderCheckinList();
+    }
+
+    function closeReasonModal() {
+      document.getElementById('reason-modal').classList.add('hidden');
+      document.getElementById('reason-modal').classList.remove('flex');
+    }
+
+    function saveReason() {
+      const employeeId = document.getElementById('reason-employee-id').value;
+      const status = document.getElementById('reason-status').value;
+      const reason = document.getElementById('reason-text').value;
+      
+      tempCheckins[employeeId] = { status, reason };
+      closeReasonModal();
+      updateRowStatus(employeeId);
+    }
+
+    async function saveAllCheckins() {
+      if (isLoading) return;
+      
+      const selectedDate = document.getElementById('checkin-date').value;
+      const checkinKeys = Object.keys(tempCheckins);
+      
+      if (checkinKeys.length === 0) {
+        showToast('กรุณาเลือกสถานะพนักงานก่อนบันทึก', '');
+        return;
+      }
+      
+      isLoading = true;
+      
+      try {
+        // Find existing attendance for this date
+        const existingAttendance = attendance.filter(a => a.date === selectedDate);
+        
+        for (const employeeId of checkinKeys) {
+          const checkin = tempCheckins[employeeId];
+          const existing = existingAttendance.find(a => a.employee_id === employeeId);
+          
+          const record = {
+            type: 'attendance',
+            employee_id: employeeId,
+            date: selectedDate,
+            status: checkin.status,
+            reason: checkin.reason || '',
+            timestamp: new Date().toISOString()
+          };
+          
+          if (existing) {
+            const result = await window.dataSdk.update({ ...existing, ...record });
+            if (!result.isOk) throw new Error('Update failed');
+          } else {
+            if (attendance.length >= 999) {
+              showToast('ถึงขีดจำกัดข้อมูลแล้ว', 'กรุณาลบข้อมูลเก่าก่อน');
+              break;
+            }
+            const result = await window.dataSdk.create(record);
+            if (!result.isOk) throw new Error('Create failed');
+          }
+        }
+        
+        // Calculate stats
+        const presentCount = Object.values(tempCheckins).filter(c => c.status === 'present').length;
+        const totalCount = checkinKeys.length;
+        const percentage = totalCount > 0 ? Math.round((presentCount / totalCount) * 100) : 0;
+        
+        showToast('บันทึกข้อมูลเรียบร้อย!', `อัตราการมา: ${percentage}% (${presentCount}/${totalCount} คน)`);
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', 'ไม่สามารถบันทึกข้อมูลได้');
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    // Employee Management Functions
+    function renderEmployeeManagement() {
+      const container = document.getElementById('employee-management-list');
+      
+      if (employees.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-gray-500">
+            <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
+            </svg>
+            <p class="font-medium">ยังไม่มีพนักงานในระบบ</p>
+            <p class="text-sm">คลิกปุ่ม "เพิ่มพนักงานใหม่" เพื่อเริ่มต้น</p>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = employees.map(emp => {
+        const photoSrc = emp.photo || '';
+        return `
+          <div class="border rounded-xl p-4 hover:bg-gray-50 transition-all">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 rounded-full bg-gray-200 overflow-hidden flex-shrink-0 flex items-center justify-center">
+                ${photoSrc ? 
+                  `<img src="${photoSrc}" alt="${emp.name}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                   <span class="text-2xl hidden items-center justify-center w-full h-full">👤</span>` : 
+                  '<span class="text-2xl">👤</span>'}
+              </div>
+              <div class="flex-1">
+                <p class="font-semibold text-gray-800">${emp.employee_code} ${emp.name}</p>
+                <p class="text-sm text-gray-500">${emp.department} | ${emp.section}</p>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="editEmployee('${emp.__backendId}')" class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                  </svg>
+                </button>
+                <button onclick="showDeleteConfirm('${emp.__backendId}')" class="p-2 text-red-600 hover:bg-red-50 rounded-lg">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function showAddEmployeeModal() {
+      document.getElementById('modal-title').textContent = 'เพิ่มพนักงานใหม่';
+      document.getElementById('edit-employee-id').value = '';
+      document.getElementById('emp-code').value = '';
+      document.getElementById('emp-name').value = '';
+      document.getElementById('emp-department').value = 'คลังสินค้าและขนส่ง';
+      document.getElementById('emp-section').value = 'คลังสินค้า';
+      document.getElementById('emp-photo').value = '';
+      
+      document.getElementById('employee-modal').classList.remove('hidden');
+      document.getElementById('employee-modal').classList.add('flex');
+    }
+
+    function editEmployee(backendId) {
+      const emp = employees.find(e => e.__backendId === backendId);
+      if (!emp) return;
+      
+      document.getElementById('modal-title').textContent = 'แก้ไขข้อมูลพนักงาน';
+      document.getElementById('edit-employee-id').value = backendId;
+      document.getElementById('emp-code').value = emp.employee_code;
+      document.getElementById('emp-name').value = emp.name;
+      document.getElementById('emp-department').value = emp.department;
+      document.getElementById('emp-section').value = emp.section;
+      document.getElementById('emp-photo').value = emp.photo || '';
+      
+      document.getElementById('employee-modal').classList.remove('hidden');
+      document.getElementById('employee-modal').classList.add('flex');
+    }
+
+    function closeEmployeeModal() {
+      document.getElementById('employee-modal').classList.add('hidden');
+      document.getElementById('employee-modal').classList.remove('flex');
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          document.getElementById('emp-photo').value = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    async function saveEmployee() {
+      if (isLoading) return;
+      
+      const backendId = document.getElementById('edit-employee-id').value;
+      const code = document.getElementById('emp-code').value.trim();
+      const name = document.getElementById('emp-name').value.trim();
+      const department = document.getElementById('emp-department').value;
+      const section = document.getElementById('emp-section').value;
+      const photo = document.getElementById('emp-photo').value;
+      
+      if (!code || !name) {
+        showToast('กรุณากรอกข้อมูลให้ครบ', 'รหัสพนักงานและชื่อ-สกุลจำเป็น');
+        return;
+      }
+      
+      isLoading = true;
+      
+      try {
+        const record = {
+          type: 'employee',
+          employee_id: code,
+          employee_code: code,
+          name: name,
+          department: department,
+          section: section,
+          photo: photo
+        };
+        
+        if (backendId) {
+          const existing = employees.find(e => e.__backendId === backendId);
+          const result = await window.dataSdk.update({ ...existing, ...record });
+          if (!result.isOk) throw new Error('Update failed');
+        } else {
+          if (employees.length >= 999) {
+            showToast('ถึงขีดจำกัดข้อมูลแล้ว', 'ไม่สามารถเพิ่มพนักงานได้');
+            return;
+          }
+          const result = await window.dataSdk.create(record);
+          if (!result.isOk) throw new Error('Create failed');
+        }
+        
+        closeEmployeeModal();
+        showToast('บันทึกข้อมูลพนักงานเรียบร้อย', '');
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', 'ไม่สามารถบันทึกข้อมูลได้');
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    function showDeleteConfirm(backendId) {
+      deleteTargetId = backendId;
+      document.getElementById('delete-confirm').classList.remove('hidden');
+      document.getElementById('delete-confirm').classList.add('flex');
+    }
+
+    function closeDeleteConfirm() {
+      deleteTargetId = null;
+      document.getElementById('delete-confirm').classList.add('hidden');
+      document.getElementById('delete-confirm').classList.remove('flex');
+    }
+
+    async function confirmDelete() {
+      if (!deleteTargetId || isLoading) return;
+      
+      isLoading = true;
+      
+      try {
+        const emp = employees.find(e => e.__backendId === deleteTargetId);
+        if (emp) {
+          const result = await window.dataSdk.delete(emp);
+          if (!result.isOk) throw new Error('Delete failed');
+        }
+        
+        closeDeleteConfirm();
+        showToast('ลบข้อมูลเรียบร้อย', '');
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', 'ไม่สามารถลบข้อมูลได้');
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    // Daily Report Functions
+    function loadDailyReport() {
+      const selectedDate = document.getElementById('daily-report-date').value;
+      const filterSection = document.getElementById('daily-filter-section').value;
+      
+      let filteredEmployees = [...employees];
+      if (filterSection !== 'all') {
+        filteredEmployees = filteredEmployees.filter(e => e.section === filterSection);
+      }
+      
+      const dayAttendance = attendance.filter(a => a.date === selectedDate);
+      
+      // Calculate stats
+      let present = 0, absent = 0, leave = 0, late = 0;
+      dayAttendance.forEach(a => {
+        if (filterSection === 'all' || employees.find(e => e.employee_id === a.employee_id)?.section === filterSection) {
+          switch(a.status) {
+            case 'present': present++; break;
+            case 'absent': absent++; break;
+            case 'leave': leave++; break;
+            case 'late': late++; break;
+          }
+        }
+      });
+      
+      const total = present + absent + leave + late;
+      const percentage = total > 0 ? Math.round((present / total) * 100) : 0;
+      
+      document.getElementById('daily-stats').innerHTML = `
+        <div class="bg-green-50 border border-green-200 rounded-xl p-4 text-center">
+          <p class="text-3xl font-bold text-green-600">${present}</p>
+          <p class="text-sm text-green-700">มา</p>
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-xl p-4 text-center">
+          <p class="text-3xl font-bold text-red-600">${absent}</p>
+          <p class="text-sm text-red-700">ไม่มา</p>
+        </div>
+        <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-center">
+          <p class="text-3xl font-bold text-yellow-600">${leave}</p>
+          <p class="text-sm text-yellow-700">ลา</p>
+        </div>
+        <div class="bg-orange-50 border border-orange-200 rounded-xl p-4 text-center">
+          <p class="text-3xl font-bold text-orange-600">${late}</p>
+          <p class="text-sm text-orange-700">สาย</p>
+        </div>
+      `;
+      
+      // Render details
+      const container = document.getElementById('daily-details');
+      
+      if (filteredEmployees.length === 0) {
+        container.innerHTML = '<p class="text-center text-gray-500 py-8">ไม่มีข้อมูล</p>';
+        return;
+      }
+      
+      container.innerHTML = `
+        <div class="mb-4 p-4 bg-blue-50 rounded-xl">
+          <p class="text-lg font-semibold text-blue-800">อัตราการมา: ${percentage}%</p>
+          <div class="w-full bg-blue-200 rounded-full h-3 mt-2">
+            <div class="bg-blue-600 h-3 rounded-full transition-all" style="width: ${percentage}%"></div>
+          </div>
+        </div>
+        ${filteredEmployees.map(emp => {
+          const att = dayAttendance.find(a => a.employee_id === emp.employee_id);
+          const status = att?.status || 'ไม่มีข้อมูล';
+          const reason = att?.reason || '';
+          const timestamp = att?.timestamp ? formatDateTime(new Date(att.timestamp)) : '';
+          const statusColors = {
+            present: 'bg-green-100 text-green-800',
+            absent: 'bg-red-100 text-red-800',
+            leave: 'bg-yellow-100 text-yellow-800',
+            late: 'bg-orange-100 text-orange-800'
+          };
+          const statusNames = { present: 'มา', absent: 'ไม่มา', leave: 'ลา', late: 'สาย' };
+          
+          return `
+            <div class="border rounded-xl p-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <p class="font-semibold">${emp.employee_code} ${emp.name}</p>
+                  <p class="text-sm text-gray-500">${emp.section}</p>
+                </div>
+                <div class="text-right">
+                  <span class="px-3 py-1 rounded-full text-sm font-medium ${statusColors[status] || 'bg-gray-100 text-gray-800'}">${statusNames[status] || status}</span>
+                  ${timestamp ? `<p class="text-xs text-gray-400 mt-1">${timestamp}</p>` : ''}
+                </div>
+              </div>
+              ${reason ? `<p class="text-sm text-gray-600 mt-2 bg-gray-50 p-2 rounded">เหตุผล: ${reason}</p>` : ''}
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    // Individual Stats Functions
+    function updateEmployeeDropdown() {
+      const select = document.getElementById('individual-employee');
+      select.innerHTML = employees.length === 0 
+        ? '<option value="">ไม่มีพนักงาน</option>'
+        : employees.map(emp => `<option value="${emp.employee_id}">${emp.employee_code} ${emp.name}</option>`).join('');
+    }
+
+    function loadIndividualStats() {
+      const employeeId = document.getElementById('individual-employee').value;
+      const monthStr = document.getElementById('individual-month').value;
+      
+      if (!employeeId || !monthStr) {
+        document.getElementById('individual-monthly-stats').innerHTML = '';
+        document.getElementById('individual-calendar').innerHTML = '';
+        return;
+      }
+      
+      const [year, month] = monthStr.split('-').map(Number);
+      const emp = employees.find(e => e.employee_id === employeeId);
+      
+      // Filter attendance for this employee and month
+      const monthAttendance = attendance.filter(a => {
+        if (a.employee_id !== employeeId) return false;
+        const date = new Date(a.date);
+        return date.getFullYear() === year && date.getMonth() + 1 === month;
+      });
+      
+      // Calculate stats
+      let present = 0, absent = 0, leave = 0, late = 0;
+      monthAttendance.forEach(a => {
+        switch(a.status) {
+          case 'present': present++; break;
+          case 'absent': absent++; break;
+          case 'leave': leave++; break;
+          case 'late': late++; break;
+        }
+      });
+      
+      const total = present + absent + leave + late;
+      const percentage = total > 0 ? Math.round((present / total) * 100) : 0;
+      
+      document.getElementById('individual-monthly-stats').innerHTML = `
+        <div class="bg-green-50 border border-green-200 rounded-xl p-3 text-center">
+          <p class="text-2xl font-bold text-green-600">${present}</p>
+          <p class="text-xs text-green-700">มา</p>
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-center">
+          <p class="text-2xl font-bold text-red-600">${absent}</p>
+          <p class="text-xs text-red-700">ไม่มา</p>
+        </div>
+        <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-3 text-center">
+          <p class="text-2xl font-bold text-yellow-600">${leave}</p>
+          <p class="text-xs text-yellow-700">ลา</p>
+        </div>
+        <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 text-center">
+          <p class="text-2xl font-bold text-orange-600">${late}</p>
+          <p class="text-xs text-orange-700">สาย</p>
+        </div>
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-center">
+          <p class="text-2xl font-bold text-blue-600">${percentage}%</p>
+          <p class="text-xs text-blue-700">อัตราการมา</p>
+        </div>
+      `;
+      
+      // Render calendar
+      renderCalendar(year, month, employeeId, monthAttendance);
+      
+      // Load notes
+      const noteRecord = attendance.find(a => a.type === 'note' && a.employee_id === employeeId);
+      document.getElementById('employee-notes').value = noteRecord?.notes || '';
+    }
+
+    function renderCalendar(year, month, employeeId, monthAttendance) {
+      const container = document.getElementById('individual-calendar');
+      const firstDay = new Date(year, month - 1, 1);
+      const lastDay = new Date(year, month, 0);
+      const startDay = firstDay.getDay();
+      
+      const dayNames = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+      const monthNames = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 
+                          'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+      
+      let html = `
+        <div class="bg-gray-50 rounded-xl p-4">
+          <h4 class="text-center font-semibold text-gray-800 mb-4">${monthNames[month - 1]} ${year + 543}</h4>
+          <div class="grid grid-cols-7 gap-2 mb-2">
+            ${dayNames.map(d => `<div class="text-center text-sm font-medium text-gray-500">${d}</div>`).join('')}
+          </div>
+          <div class="grid grid-cols-7 gap-2">
+      `;
+      
+      // Empty cells before first day
+      for (let i = 0; i < startDay; i++) {
+        html += '<div></div>';
+      }
+      
+      // Days
+      for (let day = 1; day <= lastDay.getDate(); day++) {
+        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const att = monthAttendance.find(a => a.date === dateStr);
+        const statusClass = att ? `cal-${att.status}` : 'bg-gray-100 text-gray-600';
+        
+        html += `
+          <div onclick="showDayDetail('${dateStr}', '${employeeId}')" class="calendar-day ${statusClass}">
+            ${day}
+          </div>
+        `;
+      }
+      
+      html += '</div></div>';
+      container.innerHTML = html;
+    }
+
+    function showDayDetail(dateStr, employeeId) {
+      const att = attendance.find(a => a.date === dateStr && a.employee_id === employeeId);
+      const emp = employees.find(e => e.employee_id === employeeId);
+      
+      const statusNames = { present: 'มา', absent: 'ไม่มา', leave: 'ลา', late: 'สาย' };
+      const statusColors = {
+        present: 'text-green-600',
+        absent: 'text-red-600',
+        leave: 'text-yellow-600',
+        late: 'text-orange-600'
+      };
+      
+      document.getElementById('day-detail-title').textContent = `วันที่ ${new Date(dateStr).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+      
+      document.getElementById('day-detail-content').innerHTML = att ? `
+        <div class="space-y-4">
+          <div>
+            <p class="text-sm text-gray-500">พนักงาน</p>
+            <p class="font-semibold">${emp?.name || 'ไม่พบข้อมูล'}</p>
+          </div>
+          <div>
+            <p class="text-sm text-gray-500">สถานะ</p>
+            <p class="font-semibold text-lg ${statusColors[att.status]}">${statusNames[att.status]}</p>
+          </div>
+          ${att.reason ? `
+            <div>
+              <p class="text-sm text-gray-500">เหตุผล</p>
+              <p class="font-medium bg-gray-50 p-3 rounded-lg">${att.reason}</p>
+            </div>
+          ` : ''}
+          ${att.timestamp ? `
+            <div>
+              <p class="text-sm text-gray-500">บันทึกเมื่อ</p>
+              <p class="text-sm">${formatDateTime(new Date(att.timestamp))}</p>
+            </div>
+          ` : ''}
+        </div>
+      ` : `
+        <p class="text-center text-gray-500 py-4">ไม่มีข้อมูลการเช็คชื่อในวันนี้</p>
+      `;
+      
+      document.getElementById('day-detail-modal').classList.remove('hidden');
+      document.getElementById('day-detail-modal').classList.add('flex');
+    }
+
+    function closeDayDetailModal() {
+      document.getElementById('day-detail-modal').classList.add('hidden');
+      document.getElementById('day-detail-modal').classList.remove('flex');
+    }
+
+    async function saveEmployeeNotes() {
+      const employeeId = document.getElementById('individual-employee').value;
+      const notes = document.getElementById('employee-notes').value;
+      
+      if (!employeeId || isLoading) return;
+      
+      isLoading = true;
+      
+      try {
+        const existing = attendance.find(a => a.type === 'note' && a.employee_id === employeeId);
+        
+        const record = {
+          type: 'note',
+          employee_id: employeeId,
+          notes: notes,
+          timestamp: new Date().toISOString()
+        };
+        
+        if (existing) {
+          const result = await window.dataSdk.update({ ...existing, ...record });
+          if (!result.isOk) throw new Error('Update failed');
+        } else {
+          const result = await window.dataSdk.create(record);
+          if (!result.isOk) throw new Error('Create failed');
+        }
+        
+        showToast('บันทึกเรียบร้อย', '');
+      } catch (error) {
+        showToast('เกิดข้อผิดพลาด', '');
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    // Summary Stats Functions
+    function loadSummaryStats() {
+      const startDate = document.getElementById('summary-start').value;
+      const endDate = document.getElementById('summary-end').value;
+      const filterSection = document.getElementById('summary-section').value;
+      
+      let filteredEmployees = [...employees];
+      if (filterSection !== 'all') {
+        filteredEmployees = filteredEmployees.filter(e => e.section === filterSection);
+      }
+      
+      // Filter attendance by date range
+      const filteredAttendance = attendance.filter(a => {
+        if (a.type !== 'attendance') return false;
+        return a.date >= startDate && a.date <= endDate;
+      });
+      
+      // Calculate section stats
+      const sections = ['คลังสินค้า', 'ขนส่ง'];
+      const sectionStats = {};
+      
+      sections.forEach(section => {
+        const sectionEmployees = employees.filter(e => e.section === section);
+        const sectionAttendance = filteredAttendance.filter(a => 
+          sectionEmployees.some(e => e.employee_id === a.employee_id)
+        );
+        
+        let present = 0, total = 0;
+        sectionAttendance.forEach(a => {
+          total++;
+          if (a.status === 'present') present++;
+        });
+        
+        sectionStats[section] = {
+          total: sectionEmployees.length,
+          attendance: total,
+          present,
+          percentage: total > 0 ? Math.round((present / total) * 100) : 0
+        };
+      });
+      
+      document.getElementById('section-summary').innerHTML = sections.map(section => `
+        <div class="bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 rounded-xl p-4">
+          <h4 class="font-semibold text-blue-800 mb-2">📦 ${section}</h4>
+          <p class="text-3xl font-bold text-blue-600">${sectionStats[section].percentage}%</p>
+          <p class="text-sm text-blue-700">อัตราการมา (${sectionStats[section].present}/${sectionStats[section].attendance} ครั้ง)</p>
+          <p class="text-xs text-blue-600 mt-1">พนักงาน ${sectionStats[section].total} คน</p>
+        </div>
+      `).join('');
+      
+      // Calculate individual stats
+      const tbody = document.getElementById('summary-table-body');
+      
+      if (filteredEmployees.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-gray-500">ไม่มีข้อมูล</td></tr>';
+        return;
+      }
+      
+      tbody.innerHTML = filteredEmployees.map(emp => {
+        const empAttendance = filteredAttendance.filter(a => a.employee_id === emp.employee_id);
+        let present = 0, absent = 0, leave = 0, late = 0;
+        
+        empAttendance.forEach(a => {
+          switch(a.status) {
+            case 'present': present++; break;
+            case 'absent': absent++; break;
+            case 'leave': leave++; break;
+            case 'late': late++; break;
+          }
+        });
+        
+        const total = present + absent + leave + late;
+        const percentage = total > 0 ? Math.round((present / total) * 100) : 0;
+        
+        return `
+          <tr class="border-b hover:bg-gray-50">
+            <td class="px-4 py-3">
+              <p class="font-medium">${emp.employee_code}</p>
+              <p class="text-sm text-gray-500">${emp.name}</p>
+            </td>
+            <td class="px-4 py-3 text-center text-sm">${emp.section}</td>
+            <td class="px-4 py-3 text-center font-medium text-green-600">${present}</td>
+            <td class="px-4 py-3 text-center font-medium text-red-600">${absent}</td>
+            <td class="px-4 py-3 text-center font-medium text-yellow-600">${leave}</td>
+            <td class="px-4 py-3 text-center font-medium text-orange-600">${late}</td>
+            <td class="px-4 py-3 text-center">
+              <span class="px-3 py-1 rounded-full text-sm font-medium ${percentage >= 80 ? 'bg-green-100 text-green-800' : percentage >= 60 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}">${percentage}%</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Toast Function
+    function showToast(title, detail) {
+      const toast = document.getElementById('success-toast');
+      toast.querySelector('.font-semibold').textContent = title;
+      document.getElementById('toast-detail').textContent = detail;
+      
+      toast.classList.remove('translate-x-full');
+      setTimeout(() => {
+        toast.classList.add('translate-x-full');
+      }, 3000);
+    }
+
+    // Initial load
+    loadCheckinData();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9bf537a150c07b38',t:'MTc2ODY0NjI0Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
